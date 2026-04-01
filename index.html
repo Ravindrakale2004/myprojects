@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SpeakPad - Draw to Communicate</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: none;
+        }
+
+        header {
+            background: #1e293b;
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid #334155;
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #38bdf8;
+        }
+
+        .logo span {
+            color: #f472b6;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            max-width: 900px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 16px;
+            gap: 12px;
+        }
+
+        /* Message display */
+        .message-display {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 14px;
+            padding: 16px 20px;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .message-text {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: #f8fafc;
+            word-break: break-word;
+            flex: 1;
+            line-height: 1.4;
+        }
+
+        .message-text.placeholder {
+            color: #475569;
+            font-style: italic;
+            font-weight: 400;
+            font-size: 1.1rem;
+        }
+
+        .speak-msg-btn {
+            background: #22c55e;
+            border: none;
+            border-radius: 10px;
+            padding: 10px 16px;
+            color: #052e16;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .speak-msg-btn:hover {
+            background: #16a34a;
+        }
+
+        .speak-msg-btn.speaking {
+            background: #ef4444;
+            color: #fff;
+        }
+
+        /* Drawing canvas area */
+        .canvas-wrapper {
+            background: #f8fafc;
+            border-radius: 14px;
+            overflow: hidden;
+            position: relative;
+            border: 3px solid #334155;
+            touch-action: none;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .canvas-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #94a3b8;
+            font-size: 1.2rem;
+            pointer-events: none;
+            text-align: center;
+        }
+
+        .canvas-hint.hidden {
+            display: none;
+        }
+
+        /* Toolbar under canvas */
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .tool-group {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .tool-group label {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.1s;
+        }
+
+        .btn:hover { transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+
+        .btn-clear-canvas {
+            background: #ef4444;
+            color: #fff;
+        }
+
+        .btn-undo {
+            background: #f59e0b;
+            color: #78350f;
+        }
+
+        .btn-add-text {
+            background: #6366f1;
+            color: #e0e7ff;
+        }
+
+        .btn-clear-msg {
+            background: #475569;
+            color: #e2e8f0;
+        }
+
+        .btn-copy {
+            background: #0ea5e9;
+            color: #e0f2fe;
+        }
+
+        .btn-save {
+            background: #8b5cf6;
+            color: #ede9fe;
+        }
+
+        .pen-size-slider {
+            width: 80px;
+            accent-color: #38bdf8;
+        }
+
+        .color-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .color-btn.active {
+            border-color: #38bdf8;
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.5);
+        }
+
+        /* Typed message input - for also supporting keyboard */
+        .typed-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .typed-input {
+            flex: 1;
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 10px;
+            padding: 12px;
+            font-size: 1.1rem;
+            color: #f8fafc;
+            font-family: inherit;
+        }
+
+        .typed-input:focus {
+            outline: none;
+            border-color: #38bdf8;
+        }
+
+        .typed-input::placeholder {
+            color: #475569;
+        }
+
+        .btn-add-typed {
+            background: #22c55e;
+            color: #052e16;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* Quick phrases */
+        .phrases-section h3 {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-bottom: 8px;
+        }
+
+        .phrase-categories {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .cat-btn {
+            padding: 5px 12px;
+            background: #334155;
+            border: 1px solid #475569;
+            border-radius: 16px;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .cat-btn.active {
+            background: #38bdf8;
+            color: #0c4a6e;
+            border-color: #38bdf8;
+            font-weight: 600;
+        }
+
+        .phrases-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 6px;
+        }
+
+        .phrase-btn {
+            padding: 10px 12px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #e2e8f0;
+            font-size: 0.95rem;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .phrase-btn:hover {
+            background: #334155;
+            border-color: #38bdf8;
+        }
+
+        /* Fullscreen mode */
+        .fullscreen-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0f172a;
+            z-index: 100;
+            flex-direction: column;
+        }
+
+        .fullscreen-overlay.open {
+            display: flex;
+        }
+
+        .fullscreen-message {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+        }
+
+        .fullscreen-message-text {
+            font-size: 4rem;
+            font-weight: 700;
+            color: #f8fafc;
+            text-align: center;
+            word-break: break-word;
+        }
+
+        .fullscreen-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: #ef4444;
+            border: none;
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width: 600px) {
+            .main-container { padding: 10px; gap: 10px; }
+            .message-text { font-size: 1.3rem; }
+            .fullscreen-message-text { font-size: 2.5rem; }
+            .phrases-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="logo">Speak<span>Pad</span></div>
+        <div class="header-controls">
+            <button class="btn btn-save" id="fullscreenBtn" title="Show message fullscreen">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                Show
+            </button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Message display -->
+        <div class="message-display">
+            <div class="message-text placeholder" id="messageText">Draw or type to build your message...</div>
+            <button class="speak-msg-btn" id="speakBtn" title="Speak message aloud">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                Speak
+            </button>
+        </div>
+
+        <!-- Drawing Canvas -->
+        <div class="canvas-wrapper" id="canvasWrapper">
+            <canvas id="drawCanvas" height="280"></canvas>
+            <div class="canvas-hint" id="canvasHint">Draw here with your finger or mouse</div>
+        </div>
+
+        <!-- Canvas toolbar -->
+        <div class="toolbar">
+            <div class="tool-group">
+                <label>Pen:</label>
+                <input type="range" class="pen-size-slider" id="penSize" min="2" max="16" value="4">
+            </div>
+            <div class="tool-group" id="colorPalette">
+                <label>Color:</label>
+            </div>
+            <button class="btn btn-undo" id="undoBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 7"/></svg>
+                Undo
+            </button>
+            <button class="btn btn-clear-canvas" id="clearCanvasBtn">Clear Pad</button>
+        </div>
+
+        <!-- Type input as alternative -->
+        <div class="typed-input-row">
+            <input type="text" class="typed-input" id="typedInput" placeholder="Or type your message here...">
+            <button class="btn-add-typed" id="addTypedBtn">Add</button>
+        </div>
+
+        <!-- Message action buttons -->
+        <div class="toolbar">
+            <button class="btn btn-copy" id="copyBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy
+            </button>
+            <button class="btn btn-clear-msg" id="clearMsgBtn">Clear Message</button>
+        </div>
+
+        <!-- Quick phrases -->
+        <div class="phrases-section">
+            <h3>Quick Phrases (tap to speak)</h3>
+            <div class="phrase-categories" id="phraseCategories"></div>
+            <div class="phrases-grid" id="phrasesGrid"></div>
+        </div>
+    </div>
+
+    <!-- Fullscreen overlay -->
+    <div class="fullscreen-overlay" id="fullscreenOverlay">
+        <button class="fullscreen-close" id="fullscreenClose">&times;</button>
+        <div class="fullscreen-message">
+            <div class="fullscreen-message-text" id="fullscreenText"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Drawing Canvas =====
+        const canvas = document.getElementById('drawCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasWrapper = document.getElementById('canvasWrapper');
+        const canvasHint = document.getElementById('canvasHint');
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let penColor = '#1e293b';
+        let penWidth = 4;
+        let strokes = []; // for undo
+        let currentStroke = [];
+        let hasDrawn = false;
+
+        function resizeCanvas() {
+            const rect = canvasWrapper.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = 280 * dpr;
+            canvas.style.height = '280px';
+            ctx.scale(dpr, dpr);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            redrawAll();
+        }
+
+        function redrawAll() {
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+            strokes.forEach(stroke => {
+                if (stroke.length < 2) return;
+                ctx.beginPath();
+                ctx.strokeStyle = stroke[0].color;
+                ctx.lineWidth = stroke[0].width;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.moveTo(stroke[0].x, stroke[0].y);
+                for (let i = 1; i < stroke.length; i++) {
+                    ctx.lineTo(stroke[i].x, stroke[i].y);
+                }
+                ctx.stroke();
+            });
+        }
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            if (e.touches && e.touches.length > 0) {
+                return {
+                    x: e.touches[0].clientX - rect.left,
+                    y: e.touches[0].clientY - rect.top
+                };
+            }
+            return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        }
+
+        function startDraw(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const pos = getPos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+            currentStroke = [{ x: pos.x, y: pos.y, color: penColor, width: penWidth }];
+            if (!hasDrawn) {
+                canvasHint.classList.add('hidden');
+                hasDrawn = true;
+            }
+        }
+
+        function draw(e) {
+            e.preventDefault();
+            if (!isDrawing) return;
+            const pos = getPos(e);
+
+            ctx.beginPath();
+            ctx.strokeStyle = penColor;
+            ctx.lineWidth = penWidth;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+
+            currentStroke.push({ x: pos.x, y: pos.y, color: penColor, width: penWidth });
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function endDraw(e) {
+            if (e) e.preventDefault();
+            if (!isDrawing) return;
+            isDrawing = false;
+            if (currentStroke.length > 0) {
+                strokes.push(currentStroke);
+                currentStroke = [];
+            }
+        }
+
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', endDraw);
+        canvas.addEventListener('mouseleave', endDraw);
+        canvas.addEventListener('touchstart', startDraw, { passive: false });
+        canvas.addEventListener('touchmove', draw, { passive: false });
+        canvas.addEventListener('touchend', endDraw, { passive: false });
+        canvas.addEventListener('touchcancel', endDraw, { passive: false });
+
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Pen size
+        document.getElementById('penSize').addEventListener('input', (e) => {
+            penWidth = parseInt(e.target.value);
+        });
+
+        // Color palette
+        const colors = ['#1e293b', '#ef4444', '#22c55e', '#3b82f6', '#f59e0b', '#8b5cf6'];
+        const colorPalette = document.getElementById('colorPalette');
+        colors.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'color-btn' + (i === 0 ? ' active' : '');
+            btn.style.background = c;
+            btn.addEventListener('click', () => {
+                penColor = c;
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+            colorPalette.appendChild(btn);
+        });
+
+        // Undo
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            strokes.pop();
+            redrawAll();
+            if (strokes.length === 0) {
+                hasDrawn = false;
+                canvasHint.classList.remove('hidden');
+            }
+        });
+
+        // Clear canvas
+        document.getElementById('clearCanvasBtn').addEventListener('click', () => {
+            strokes = [];
+            redrawAll();
+            hasDrawn = false;
+            canvasHint.classList.remove('hidden');
+        });
+
+        // ===== Message =====
+        let message = '';
+        const messageText = document.getElementById('messageText');
+
+        function updateMessage(text) {
+            message = text;
+            if (text.trim()) {
+                messageText.textContent = text;
+                messageText.classList.remove('placeholder');
+            } else {
+                messageText.textContent = 'Draw or type to build your message...';
+                messageText.classList.add('placeholder');
+            }
+        }
+
+        // Type input
+        const typedInput = document.getElementById('typedInput');
+        document.getElementById('addTypedBtn').addEventListener('click', () => {
+            const val = typedInput.value.trim();
+            if (!val) return;
+            updateMessage(message ? message + ' ' + val : val);
+            typedInput.value = '';
+        });
+
+        typedInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const val = typedInput.value.trim();
+                if (!val) return;
+                updateMessage(message ? message + ' ' + val : val);
+                typedInput.value = '';
+            }
+        });
+
+        // Clear message
+        document.getElementById('clearMsgBtn').addEventListener('click', () => {
+            updateMessage('');
+        });
+
+        // Copy
+        document.getElementById('copyBtn').addEventListener('click', async () => {
+            if (!message.trim()) return;
+            try {
+                await navigator.clipboard.writeText(message);
+                const btn = document.getElementById('copyBtn');
+                const orig = btn.innerHTML;
+                btn.innerHTML = 'Copied!';
+                setTimeout(() => btn.innerHTML = orig, 1200);
+            } catch (e) {}
+        });
+
+        // ===== Text-to-Speech =====
+        let isSpeaking = false;
+        const speakBtn = document.getElementById('speakBtn');
+
+        function speak(text) {
+            if (!text.trim()) return;
+
+            if (isSpeaking) {
+                speechSynthesis.cancel();
+                isSpeaking = false;
+                speakBtn.classList.remove('speaking');
+                speakBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> Speak`;
+                return;
+            }
+
+            const utterance = new SpeechSynthesisUtterance(text);
+
+            utterance.onstart = () => {
+                isSpeaking = true;
+                speakBtn.classList.add('speaking');
+                speakBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Stop`;
+            };
+
+            utterance.onend = () => {
+                isSpeaking = false;
+                speakBtn.classList.remove('speaking');
+                speakBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg> Speak`;
+            };
+
+            speechSynthesis.speak(utterance);
+        }
+
+        speakBtn.addEventListener('click', () => speak(message));
+
+        // ===== Fullscreen =====
+        const fullscreenOverlay = document.getElementById('fullscreenOverlay');
+        document.getElementById('fullscreenBtn').addEventListener('click', () => {
+            if (!message.trim()) return;
+            document.getElementById('fullscreenText').textContent = message;
+            fullscreenOverlay.classList.add('open');
+        });
+
+        document.getElementById('fullscreenClose').addEventListener('click', () => {
+            fullscreenOverlay.classList.remove('open');
+        });
+
+        // ===== Quick Phrases =====
+        const phraseData = {
+            "Greetings": ["Hello", "Hi", "Good morning", "Good evening", "Goodbye", "How are you?", "Nice to meet you", "See you later"],
+            "Needs": ["I need water", "I am hungry", "I need help", "I am in pain", "I need rest", "I am cold", "I am hot", "Bathroom please"],
+            "Responses": ["Yes", "No", "Maybe", "OK", "Please", "Thank you", "Sorry", "I don't know"],
+            "Feelings": ["I am happy", "I am sad", "I am tired", "I feel sick", "I am fine", "I am scared", "I am frustrated", "I am excited"],
+            "Medical": ["Call a doctor", "I need medicine", "I feel dizzy", "I can't breathe", "My head hurts", "My stomach hurts", "Call emergency", "I need my nurse"],
+            "Daily": ["What time is it?", "Please wait", "Say that again", "I don't understand", "Speak slowly", "Can you help?", "Where am I?", "I want to go home"]
+        };
+
+        let currentCat = Object.keys(phraseData)[0];
+
+        function renderPhraseUI() {
+            const catDiv = document.getElementById('phraseCategories');
+            catDiv.innerHTML = Object.keys(phraseData).map(c =>
+                `<button class="cat-btn ${c === currentCat ? 'active' : ''}" data-cat="${c}">${c}</button>`
+            ).join('');
+
+            catDiv.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentCat = btn.dataset.cat;
+                    renderPhraseUI();
+                });
+            });
+
+            const grid = document.getElementById('phrasesGrid');
+            grid.innerHTML = (phraseData[currentCat] || []).map(p =>
+                `<button class="phrase-btn" data-phrase="${p}">${p}</button>`
+            ).join('');
+
+            grid.querySelectorAll('.phrase-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const phrase = btn.dataset.phrase;
+                    updateMessage(phrase);
+                    speak(phrase);
+                });
+            });
+        }
+
+        renderPhraseUI();
+    </script>
+</body>
+</html>
